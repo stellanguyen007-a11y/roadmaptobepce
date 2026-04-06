@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PCE Roadmap 2.0 - Tuyên</title>
+    <!-- PWA Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="PCEE">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: #fdfaf7;
+            min-height: 100vh;
+            color: #4b5563;
+        }
+        .glass-card {
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+            border: 1px solid rgba(255, 182, 193, 0.15);
+        }
+        .gradient-text {
+            background: linear-gradient(90deg, #ff9a9e 0%, #fecfef 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+        @media (min-width: 768px) {
+            .calendar-grid { grid-template-columns: repeat(7, 1fr); }
+        }
+        .calendar-day {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 12px;
+            border: 1px solid #f9fafb;
+            display: flex;
+            flex-direction: column;
+            min-height: 120px;
+            transition: all 0.2s ease;
+        }
+        .calendar-day.has-task { border-color: #ffe4e6; background: #fffcfc; }
+        
+        textarea { 
+            font-size: 12px;
+            line-height: 1.4;
+            background: transparent;
+            border: none;
+            width: 100%;
+            flex-grow: 1;
+            outline: none;
+            resize: none;
+            margin-top: 4px;
+            color: #6b7280;
+        }
+
+        /* Custom Scrollbar */
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #fff1f2; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #fecdd3; border-radius: 10px; }
+
+        .vocab-item {
+            border-bottom: 1px solid #fff1f2;
+            padding: 8px;
+            transition: background 0.2s;
+        }
+        .vocab-item:hover {
+            background-color: #fffafb;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-4xl mx-auto">
+        <!-- Header -->
+        <header class="text-center mb-6">
+            <h1 class="text-4xl font-bold gradient-text mb-1">PCE to beeee</h1>
+            <p id="clock" class="text-xs text-gray-400 mb-4"></p>
+            
+            <div class="flex justify-center gap-2 mb-4">
+                <button onclick="requestNotificationPermission()" class="px-5 py-2 bg-white text-pink-400 rounded-full shadow-sm text-xs font-bold flex items-center gap-2 border border-pink-50">
+                    <span id="notiIcon">🔔</span> <span id="notiStatus">Bật thông báo</span>
+                </button>
+            </div>
+            <div class="flex items-center justify-center gap-2 text-[9px] font-bold text-gray-300 uppercase tracking-widest">
+                <div id="syncIndicator" class="w-1.5 h-1.5 rounded-full bg-gray-200"></div>
+                <span id="statusText">Đang kết nối...</span>
+            </div>
+        </header>
+
+        <!-- CX Vocabulary Section (A-B-C Order) -->
+        <div class="glass-card p-5 mb-6 border-l-4 border-rose-300">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-3">
+                <div class="flex flex-col">
+                    <h3 class="text-[10px] font-extrabold text-rose-400 uppercase tracking-widest">CX & Product Dictionary</h3>
+                    <span class="text-[9px] text-gray-400 italic">Sắp xếp theo thứ tự A-B-C</span>
+                </div>
+                <div class="relative w-full md:w-auto">
+                    <input type="text" id="vocabSearch" oninput="searchVocab()" placeholder="Tìm thuật ngữ..." class="text-[11px] px-3 py-1.5 bg-rose-50/50 border border-rose-100 rounded-full outline-none focus:ring-1 focus:ring-rose-200 w-full md:w-60">
+                    <span class="absolute right-3 top-1.5 opacity-30">🔍</span>
+                </div>
+            </div>
+            
+            <div id="vocabDisplay" class="custom-scroll overflow-y-auto h-48 grid grid-cols-1 md:grid-cols-2 gap-x-4 pr-2">
+                <!-- Thuật ngữ sẽ được render ở đây -->
+                <div class="text-xs text-gray-400 italic">Đang tải từ điển...</div>
+            </div>
+        </div>
+
+        <!-- Goal Section -->
+        <div class="glass-card p-5 mb-6">
+            <div class="flex items-center gap-2 mb-3">
+                <span class="text-lg">🎯</span>
+                <h3 class="font-bold text-gray-600 text-xs uppercase">Mục tiêu tháng</h3>
+            </div>
+            <div id="milestones" class="text-xs text-gray-400 italic mb-4 leading-relaxed"></div>
+            <div class="bg-gray-50/50 rounded-xl p-3">
+                <textarea id="dailyGoal" class="h-20 w-full italic text-gray-500" placeholder="Ghi chú nhanh hoặc cảm xúc hôm nay..."></textarea>
+            </div>
+        </div>
+
+        <!-- Main Calendar -->
+        <div class="glass-card p-5">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-6">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-xl font-bold text-gray-700">Lịch học 2026</h2>
+                    <div id="saveStatus" class="w-1.5 h-1.5 rounded-full bg-green-400 opacity-0 transition-opacity"></div>
+                </div>
+                <select id="monthSelect" onchange="renderCalendar()" class="w-full md:w-auto bg-gray-50 border-none rounded-lg p-2 text-xs font-semibold outline-none focus:ring-1 focus:ring-pink-100">
+                    <option value="4">Tháng 5: Nền tảng CX</option>
+                    <option value="5">Tháng 6: Data & SQL</option>
+                    <option value="6" selected>Tháng 7: Case Study</option>
+                    <option value="7">Tháng 8: Portfolio</option>
+                </select>
+            </div>
+
+            <div id="calendarBody" class="calendar-grid"></div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-gray-800 text-white px-6 py-2 rounded-full opacity-0 transition-all text-xs font-bold z-50 pointer-events-none">Lưu thành công!</div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDpdqNADZI3TpWd1qACaWr5ATV89GnqEkw",
+            authDomain: "pce-to-be.firebaseapp.com",
+            projectId: "pce-to-be",
+            storageBucket: "pce-to-be.firebasestorage.app",
+            messagingSenderId: "549907983527",
+            appId: "1:549907983527:web:7d021ac3e1b95404ec3f82"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = 'pce_stellanguyen_v2';
+
+        let user = null;
+        let unsubscribes = [];
+
+        // Kho dữ liệu từ vựng mở rộng, tự động sắp xếp A-B-C
+        const rawVocabulary = [
+            { t: "A/B Testing", d: "Thử nghiệm so sánh hai phiên bản để chọn ra bản hiệu quả hơn." },
+            { t: "Accessibility", d: "Khả năng tiếp cận của sản phẩm cho mọi đối tượng người dùng." },
+            { t: "Active Users", d: "Người dùng có hoạt động thực tế trong một khoảng thời gian." },
+            { t: "Agile", d: "Phương pháp phát triển phần mềm linh hoạt, chia nhỏ giai đoạn." },
+            { t: "Amplitude", d: "Công cụ phân tích hành vi người dùng chuyên sâu." },
+            { t: "Backlog", d: "Danh sách các đầu việc cần làm của sản phẩm." },
+            { t: "Benchmark", d: "Điểm chuẩn để so sánh hiệu quả với đối thủ hoặc quá khứ." },
+            { t: "Bounce Rate", d: "Tỷ lệ thoát trang ngay sau khi truy cập mà không tương tác." },
+            { t: "Buyer Persona", d: "Hình mẫu khách hàng lý tưởng mua sản phẩm." },
+            { t: "Churn Rate", d: "Tỷ lệ khách hàng rời bỏ dịch vụ trong một khoảng thời gian." },
+            { t: "CLV", d: "Customer Lifetime Value: Giá trị vòng đời khách hàng." },
+            { t: "Cohort Analysis", d: "Phân tích nhóm người dùng có chung đặc điểm trong một thời gian." },
+            { t: "Conversion Rate", d: "Tỷ lệ chuyển đổi người dùng thực hiện hành động mục tiêu." },
+            { t: "CSAT", d: "Customer Satisfaction Score: Điểm số hài lòng của khách hàng." },
+            { t: "Customer Journey", d: "Hành trình khách hàng trải qua khi tương tác với thương hiệu." },
+            { t: "Dashboard", d: "Bảng điều khiển hiển thị các chỉ số đo lường (KPI)." },
+            { t: "Data Driven", d: "Quyết định dựa trên dữ liệu thực tế thay vì cảm tính." },
+            { t: "Drop-off", d: "Điểm mà người dùng rời bỏ phễu chuyển đổi." },
+            { t: "Empathy Map", d: "Bản đồ thấu cảm để hiểu suy nghĩ, cảm xúc của người dùng." },
+            { t: "End User", d: "Người dùng cuối cùng trực tiếp sử dụng sản phẩm." },
+            { t: "Engagement", d: "Mức độ tương tác và gắn kết của người dùng với sản phẩm." },
+            { t: "Feedback Loop", d: "Vòng lặp thu thập phản hồi và cải tiến liên tục." },
+            { t: "Friction", d: "Sự ma sát: Bất kỳ trở ngại nào gây khó khăn cho trải nghiệm." },
+            { t: "Funnel", d: "Phễu marketing/sản phẩm mô phỏng hành trình chuyển đổi." },
+            { t: "GTM", d: "Go-To-Market: Chiến lược đưa sản phẩm ra thị trường." },
+            { t: "Heatmap", d: "Bản đồ nhiệt thể hiện các điểm người dùng click/di chuột nhiều nhất." },
+            { t: "Insight", d: "Sự thấu hiểu sâu sắc về nhu cầu/vấn đề ẩn sau của khách hàng." },
+            { t: "Iteration", d: "Sự lặp lại quy trình để cải tiến sản phẩm qua từng phiên bản." },
+            { t: "KPI", d: "Key Performance Indicator: Chỉ số đánh giá hiệu quả công việc." },
+            { t: "LTV", d: "Lifetime Value: Tổng giá trị một khách hàng mang lại suốt đời." },
+            { t: "MAU", d: "Monthly Active Users: Số người dùng hoạt động hàng tháng." },
+            { t: "Micro-moments", d: "Những khoảnh khắc người dùng cần phản hồi ngay lập tức." },
+            { t: "MVP", d: "Minimum Viable Product: Sản phẩm khả dụng tối thiểu." },
+            { t: "NPS", d: "Net Promoter Score: Chỉ số đo lường lòng trung thành khách hàng." },
+            { t: "Onboarding", d: "Quá trình dẫn dắt người dùng mới làm quen sản phẩm." },
+            { t: "Pain Points", d: "Những vấn đề/nỗi đau mà khách hàng đang gặp phải." },
+            { t: "Product Roadmap", d: "Lộ trình phát triển sản phẩm trong tương lai." },
+            { t: "Retention Rate", d: "Tỷ lệ giữ chân khách hàng quay lại sử dụng." },
+            { t: "ROI", d: "Return on Investment: Tỷ lệ lợi nhuận trên vốn đầu tư." },
+            { t: "SaaS", d: "Software as a Service: Phần mềm cung cấp dưới dạng dịch vụ." },
+            { t: "Segmentation", d: "Phân khúc thị trường hoặc nhóm người dùng." },
+            { t: "Stakeholder", d: "Các bên liên quan có ảnh hưởng đến dự án/sản phẩm." },
+            { t: "Touchpoint", d: "Các điểm chạm tương tác giữa khách hàng và doanh nghiệp." },
+            { t: "UI (User Interface)", d: "Giao diện người dùng: Những gì người dùng nhìn thấy." },
+            { t: "UX (User Experience)", d: "Trải nghiệm người dùng: Những gì người dùng cảm nhận." },
+            { t: "User Flow", d: "Dòng chảy hành động của người dùng trong sản phẩm." },
+            { t: "User Story", d: "Mô tả tính năng dưới góc độ mong muốn của người dùng." },
+            { t: "Value Proposition", d: "Tuyên ngôn giá trị độc nhất của sản phẩm." },
+            { t: "VOC (Voice of Customer)", d: "Tiếng nói của khách hàng thu thập qua khảo sát/feedback." },
+            { t: "Wireframe", d: "Bản vẽ khung xương mô tả cấu trúc của giao diện." }
+        ];
+
+        // Sắp xếp A-B-C ngay khi khởi tạo
+        const vocabulary = rawVocabulary.sort((a, b) => a.t.localeCompare(b.t));
+
+        window.searchVocab = () => {
+            const query = document.getElementById('vocabSearch').value.toLowerCase();
+            const display = document.getElementById('vocabDisplay');
+            const filtered = vocabulary.filter(v => v.t.toLowerCase().includes(query) || v.d.toLowerCase().includes(query));
+            
+            display.innerHTML = filtered.map(v => `
+                <div class="vocab-item">
+                    <strong class="text-xs text-rose-500">${v.t}</strong>
+                    <p class="text-[11px] text-gray-500 leading-tight mt-0.5">${v.d}</p>
+                </div>
+            `).join('');
+            
+            if (filtered.length === 0) display.innerHTML = '<div class="text-xs text-gray-300 p-2 col-span-2">Không tìm thấy từ khóa...</div>';
+        };
+
+        const curriculum = {
+            4: { 
+                1: "Lý thuyết User Journey", 2: "Bài tập: Mapping BuyNgon", 4: "Empathy Map Intro", 5: "Thực hành: Interview BuyNgon", 6: "Review & Tinh chỉnh Map",
+                8: "CX Strategy cơ bản", 9: "Phân tích đối thủ cạnh tranh", 11: "Accessibility Checklist", 12: "Bài tập: Audit Accessibility", 13: "UX Writing: Microcopy",
+                15: "NPS & CSAT Analysis", 16: "Thực hành tính chỉ số NPS", 18: "User Psychology: FOMO", 19: "Peak-End Rule Application", 20: "Case Study: Starbucks CX",
+                22: "Workshop: Brainstorming Ideas", 23: "Viết PRD cho CX feature", 25: "Presentation chuẩn bị", 26: "Feedback & Iteration", 27: "Tổng kết Basics"
+            },
+            5: { 
+                1: "SQL: SELECT & FROM", 2: "Bài tập: Truy vấn đơn giản", 4: "SQL: WHERE & Operators", 5: "Thực hành: Filter dữ liệu", 6: "SQL: JOIN cơ bản",
+                8: "Conversion Rate (CR) Intro", 9: "Phân tích rò rỉ Funnel", 11: "Amplitude: Setup Event", 12: "Thực hành: Track User Flow", 13: "Dashboarding 101",
+                15: "SQL: GROUP BY & HAVING", 16: "Bài tập: Thống kê User", 18: "Cohort Analysis Theory", 19: "Thực hành tính Retention rate", 20: "A/B Testing Basics",
+                22: "SQL: Subqueries", 23: "Bài tập: Lệnh lồng nhau", 25: "Data Storytelling", 26: "Visualize CX Insight", 27: "Review SQL & Data"
+            },
+            6: { 
+                1: "Case: BuyNgon Onboarding", 2: "Phân tích Drop-off point", 4: "User Interview POC", 5: "Tổng hợp Insight Interview", 6: "Solution Design: Wireframe",
+                8: "A/B Test Design cho Shop", 9: "Cài đặt tham số Test", 11: "Stakeholder Management", 12: "Roleplay: Thuyết phục Stake", 13: "CX to Revenue Mapping",
+                15: "PRD: Tính năng Wishlist", 16: "Review PRD lần 1", 18: "PRD: Checkout Flow", 19: "Review PRD lần 2", 20: "Finalizing Wireframes",
+                22: "Mockup Design", 23: "Prototype Interaction", 25: "User Testing Prototype", 26: "Feedback Loop & Edit", 27: "Prepare Case Presentation"
+            },
+            7: { 
+                1: "Portfolio Strategy", 2: "Chọn lọc Top Projects", 4: "Storytelling Framework", 5: "Viết Case Study #1", 6: "Review & Edit Case #1",
+                8: "CV for Product CX", 9: "Optimize LinkedIn Profile", 11: "Mock Interview #1", 12: "Sửa lỗi phỏng vấn", 13: "Mock Interview #2",
+                15: "Viết Case Study #2", 16: "Review & Edit Case #2", 18: "Networking Strategy", 19: "Reach out Mentors", 20: "Portfolio Review",
+                22: "Mock Interview #3 (Expert)", 23: "Final Portfolio Polish", 25: "Job Search & Application", 26: "Follow-up Email Template", 27: "Chúc mừng PCE!"
+            }
+        };
+
+        const milestones = {
+            4: "Nền tảng tâm lý học & Kỹ thuật viết UX Writing thấu cảm.",
+            5: "Thành thạo dữ liệu, SQL và công cụ Amplitude chuyên sâu.",
+            6: "Hiện thực hóa POC & Case Study thực tế cho BuyNgon.",
+            7: "Đóng gói Portfolio Storytelling & Chuẩn bị hành trang ứng tuyển."
+        };
+
+        window.requestNotificationPermission = async () => {
+            const permission = await Notification.requestPermission();
+            const s = document.getElementById('notiStatus');
+            if (permission === "granted") { s.innerText = "Đã bật"; s.classList.add('text-pink-500'); }
+        };
+
+        onAuthStateChanged(auth, (u) => {
+            if (u) {
+                user = u;
+                document.getElementById('syncIndicator').classList.replace('bg-gray-200', 'bg-green-400');
+                document.getElementById('statusText').innerText = "CLOUD SYNCED";
+                renderCalendar();
+                syncDailyGoal();
+            }
+        });
+
+        async function save(path, data) {
+            if (!user) return;
+            const dot = document.getElementById('saveStatus');
+            dot.style.opacity = "1";
+            try {
+                await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'data', path), data, { merge: true });
+                setTimeout(() => dot.style.opacity = "0", 500);
+            } catch (e) { console.error(e); }
+        }
+
+        function syncDailyGoal() {
+            onSnapshot(doc(db, 'artifacts', appId, 'users', user.uid, 'data', 'dailyGoal'), (snap) => {
+                if (snap.exists()) document.getElementById('dailyGoal').value = snap.data().text || "";
+            });
+            document.getElementById('dailyGoal').onblur = (e) => save('dailyGoal', { text: e.target.value });
+        }
+
+        window.renderCalendar = () => {
+            const m = parseInt(document.getElementById('monthSelect').value);
+            const body = document.getElementById('calendarBody');
+            document.getElementById('milestones').innerText = milestones[m];
+            unsubscribes.forEach(un => un());
+            unsubscribes = [];
+            body.innerHTML = '';
+
+            const daysInMonth = new Date(2026, m + 1, 0).getDate();
+            for (let d = 1; d <= daysInMonth; d++) {
+                const key = `day_${m + 1}_${d}`;
+                const el = document.createElement('div');
+                el.className = 'calendar-day';
+                el.innerHTML = `
+                    <div class="flex justify-between items-start mb-1">
+                        <span class="text-[9px] font-bold text-gray-300 uppercase">Ngày ${d}</span>
+                        <input type="checkbox" id="chk-${key}" class="w-4 h-4 accent-pink-300 rounded">
+                    </div>
+                    <textarea id="txt-${key}" placeholder="Nhiệm vụ..."></textarea>
+                `;
+                body.appendChild(el);
+
+                const unsub = onSnapshot(doc(db, 'artifacts', appId, 'users', user.uid, 'data', key), (snap) => {
+                    const data = snap.data();
+                    const def = (curriculum[m] && curriculum[m][d]) ? curriculum[m][d] : "";
+                    const txt = document.getElementById(`txt-${key}`);
+                    const chk = document.getElementById(`chk-${key}`);
+                    if (data) {
+                        txt.value = data.note !== undefined ? data.note : def;
+                        chk.checked = data.done || false;
+                    } else { txt.value = def; }
+                    if (txt.value) el.classList.add('has-task');
+                });
+                unsubscribes.push(unsub);
+
+                document.getElementById(`txt-${key}`).onblur = (e) => save(key, { note: e.target.value });
+                document.getElementById(`chk-${key}`).onchange = (e) => save(key, { done: e.target.checked });
+            }
+        };
+
+        function updateClock() {
+            document.getElementById('clock').textContent = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        }
+        
+        setInterval(updateClock, 1000); 
+        updateClock();
+        searchVocab(); 
+        signInAnonymously(auth);
+    </script>
+</body>
+</html>
